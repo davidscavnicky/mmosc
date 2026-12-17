@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multipolar Models of Stellar Coronae</title>
+<meta name="description" content="Interactive multipolar magnetic field models of stellar coronae: field lines, pressure balance and X-ray luminosity, computed in Python in your browser.">
+<link rel="stylesheet" href="app/style.css">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Multipolar Models of Stellar Coronae</h1>
+    <p class="sub">Potential-field coronae, hydrostatic plasma and X-ray emission for any cool star</p>
+  </div>
+  <button id="thesis-btn" class="thesis-btn" aria-pressed="false" title="The T Tauri case study from the 2022 thesis">
+    <span class="tb-kicker">Case study</span>
+    <span class="tb-title">Thesis 2022 &middot; T Tauri</span>
+  </button>
+</header>
+
+<section id="thesis-banner" class="thesis-banner" hidden>
+  <div class="tb-text">
+    <b>Thesis view:</b> the T Tauri star of D. Scavnicky, <i>Multipolar models of stellar coronae</i> (BSc, Dundee 2022),
+    solved with the corrected physics. <span id="thesis-claim"></span>
+  </div>
+  <div class="tb-actions">
+    <label class="switch"><input type="checkbox" id="show-original"><span></span> Show original 2022 results</label>
+    <button id="thesis-exit" class="ghost">Exit thesis view</button>
+  </div>
+</section>
+
+<div class="layout">
+  <aside class="panel controls" aria-label="Star and field parameters">
+    <label class="field">
+      <span class="lbl">Star</span>
+      <select id="preset"></select>
+    </label>
+    <p id="preset-note" class="note"></p>
+
+    <div class="field">
+      <div class="row"><span class="lbl">Multipole order <i>l</i></span><output id="l-out"></output></div>
+      <input id="l" type="range" min="1" max="10" step="1" value="1" aria-label="Multipole order l">
+    </div>
+
+    <div id="sliders"></div>
+    <p id="locked-note" class="note" hidden>Star parameters are fixed to the thesis values (section 7.3). Exit the thesis view to change them.</p>
+    <button id="reset" class="ghost">Reset to preset</button>
+
+    <h2>Derived</h2>
+    <dl id="derived" class="kv"></dl>
+    <h2>Loops <span class="hint">(apex radius r<sub>m</sub>, R<sub>&#9733;</sub>)</span></h2>
+    <ol id="loops" class="loops"></ol>
+  </aside>
+
+  <main class="panel stage">
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="2d" aria-selected="true">2D meridional</button>
+      <button role="tab" data-tab="3d" aria-selected="false">3D corona</button>
+      <button role="tab" data-tab="pressure" aria-selected="false">Pressure along a loop</button>
+      <button role="tab" data-tab="lx" aria-selected="false">X-ray vs <i>l</i></button>
+      <button role="tab" data-tab="about" aria-selected="false">About</button>
+    </nav>
+
+    <section id="tab-2d" class="tab">
+      <div id="plot2d" class="plot"></div>
+    </section>
+
+    <section id="tab-3d" class="tab" hidden>
+      <div class="toolbar">
+        <label><input type="checkbox" id="rotate" checked> Auto-rotate</label>
+        <label><input type="checkbox" id="envelope" checked> Closed-corona envelope</label>
+        <span class="hint">Star colour: surface B<sub>r</sub> (blue = inward, red = outward). Drag to rotate, scroll to zoom.</span>
+      </div>
+      <div id="plot3d" class="plot"></div>
+    </section>
+
+    <section id="tab-pressure" class="tab" hidden>
+      <div class="toolbar">
+        <label>Loop <select id="loop-select"></select></label>
+        <span class="hint">Outermost closed field line of the loop family, from one footpoint to the other.</span>
+      </div>
+      <div id="plotP" class="plot half"></div>
+      <div id="plotBeta" class="plot half"></div>
+    </section>
+
+    <section id="tab-lx" class="tab" hidden>
+      <div class="toolbar"><span id="lx-hint" class="hint">Current star, l = 1&ndash;10.</span></div>
+      <div id="plotLx" class="plot half"></div>
+      <div id="plotV" class="plot half"></div>
+      <details class="table-view"><summary>Table view</summary><div id="lx-table"></div></details>
+    </section>
+
+    <section id="tab-about" class="tab prose" hidden>
+      <h2>What this is</h2>
+      <p>A star's corona can hold hot, X-ray emitting plasma only where its magnetic field is strong enough to confine it,
+        i.e. where the plasma &beta; = P<sub>gas</sub>/P<sub>mag</sub> &lt; 1. This model takes a single axisymmetric
+        magnetic multipole of order <i>l</i> (dipole, quadrupole, &hellip;), fills its closed loops with isothermal plasma in
+        hydrostatic equilibrium, finds where the plasma would pull the loops open, and integrates the X-ray emission of
+        what stays closed. Choose a star, change its mass, radius, rotation, field and corona temperature, and watch the
+        corona respond.</p>
+      <h2>Where it comes from</h2>
+      <p>It generalises the model of D. Scavnicky's BSc thesis <i>Multipolar models of stellar coronae</i> (University of
+        Dundee, 2022, supervisor Dr S. G. Gregory). The thesis studied T Tauri stars, whose fields become more complex
+        as they age while their X-ray emission fades, and argued that the two are linked. The <b>Thesis 2022</b> button
+        opens that case study: the same star, solved with this model, with the originally published results available
+        for comparison.</p>
+      <h2>Equations</h2>
+      <p>B<sub>r</sub> = B<sub>&#9733;</sub>(R<sub>&#9733;</sub>/r)<sup>l+2</sup> P<sub>l</sub>(cos&theta;),&nbsp;
+        B<sub>&theta;</sub> = B<sub>&#9733;</sub>/(l+1) (R<sub>&#9733;</sub>/r)<sup>l+2</sup> P<sub>l</sub><sup>1</sup>(cos&theta;)<br>
+        field lines: (1&minus;cos<sup>2</sup>&theta;) P<sub>l</sub>&prime;(cos&theta;) / r<sup>l</sup> = const<br>
+        P<sub>gas</sub> = p<sub>0</sub> exp[&Phi;<sub>g</sub>(1/&xi; &minus; 1) + &Phi;<sub>c</sub>(x<sup>2</sup> &minus; x<sub>&#9733;</sub><sup>2</sup>)],&nbsp;
+        p<sub>0</sub> = K B<sub>foot</sub><sup>2</sup>,&nbsp; &Phi;<sub>g</sub> = GM/(R c<sub>s</sub><sup>2</sup>), &Phi;<sub>c</sub> = &frac12;(&omega;R/c<sub>s</sub>)<sup>2</sup><br>
+        L<sub>X</sub> = &Lambda;(T) &int; n<sub>e</sub><sup>2</sup> dV,&nbsp; n<sub>e</sub> = p/(2k<sub>B</sub>T)</p>
+      <h2>Limits</h2>
+      <p>Single aligned multipoles only (real stars mix several, tilted). Star presets are illustrative typical values.
+        A and B stars have no convective dynamo, so the model is not physically meaningful for them. For loops that are
+        not symmetric about the equator (l &ge; 3) the base pressure uses the mean B<sup>2</sup> of the two footpoints.</p>
+      <p class="hint">All computation runs in Python (Pyodide) inside your browser.</p>
+    </section>
+
+    <section id="compare" class="compare" hidden aria-label="Original 2022 results">
+      <div class="compare-head">
+        <h2>Original 2022 results <span class="hint">as published, next to the corrected model for the same star</span></h2>
+      </div>
+      <div class="compare-body">
+        <div class="cmp-col">
+          <h3>Loop apex radius r<sub>m</sub>, <span id="cmp-lname"></span></h3>
+          <div id="cmp-rm"></div>
+          <p class="hint">Published: Table 4.1. On the 2D plot the 2022 loops are drawn dashed.</p>
+        </div>
+        <div class="cmp-col wide">
+          <h3>X-ray luminosity vs <i>l</i>, thesis star</h3>
+          <div id="plotCmp" class="plot cmp-plot"></div>
+        </div>
+        <div class="cmp-col">
+          <h3>Why the numbers differ</h3>
+          <ul id="cmp-why" class="why"></ul>
+        </div>
+      </div>
+    </section>
+
+    <p id="notes" class="notes"></p>
+  </main>
+</div>
+
+<div id="status" class="status" role="status"><div class="spinner"></div><span id="status-text">Loading&hellip;</span></div>
+
+<script src="app/main.js"></script>
+</body>
+</html>
