@@ -130,6 +130,19 @@ h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 .why li { margin-bottom: 6px; }
 .why b { color: var(--ink); font-weight: 600; }
 
+.badge { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); margin-left: 4px; }
+.ext-grid { flex: 1; display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 12px; min-height: 0; }
+.ext-controls { overflow-y: auto; padding-right: 6px; max-height: 100%; }
+.ext-controls h2 { margin-top: 14px; }
+.ext-controls .hint { margin: 2px 0 6px; }
+.check { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.ext-plots { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.ext-3d { flex: 1.4 1 0; min-height: 300px; }
+.ext-row { flex: 1 1 0; min-height: 230px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ext-sweep { display: flex; flex-direction: column; min-width: 0; }
+.ext-sweep .plot { flex: 1; }
+#ext-sec.off, #ext-ssbox.off { opacity: .45; pointer-events: none; }
+
 .status {
   position: fixed; right: 18px; bottom: 18px; display: flex; gap: 10px; align-items: center;
   background: var(--surface-2); border: 1px solid var(--hair); padding: 10px 14px; border-radius: 8px;
@@ -144,4 +157,5 @@ h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; height: auto; }
   .stage { min-height: 80vh; }
+  .ext-grid, .ext-row { grid-template-columns: 1fr; }
 }

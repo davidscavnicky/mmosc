@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const PY_FILES = ["__init__", "legendre", "stars", "thesis2022", "corrected", "api"];
+const PY_FILES = ["__init__", "legendre", "stars", "thesis2022", "corrected", "extended", "api"];
 
 // Reference dark palette (dataviz skill): categorical slots in fixed order.
 const C = {
@@ -160,10 +160,11 @@ function buildControls() {
   $("#envelope").addEventListener("change", (e) => { state.envelope = e.target.checked; render(); });
   $("#loop-select").addEventListener("change", () => renderPressure());
   window.addEventListener("resize", resizeAll);
+  buildExtControls();
 }
 
 function resizeAll() {
-  for (const id of ["plot2d", "plot3d", "plotP", "plotBeta", "plotLx", "plotV", "plotCmp"]) {
+  for (const id of ["plot2d", "plot3d", "plotP", "plotBeta", "plotLx", "plotV", "plotCmp", "plotExt3d", "plotLC", "plotSweep"]) {
     const el = document.getElementById(id);
     if (el && el.data && el.offsetParent) Plotly.Plots.resize(el);
   }
@@ -271,6 +272,7 @@ async function compute() {
     renderSide();
     render();
     renderCompare();
+    if (state.tab === "ext") extChanged(0);
   } catch (err) {
     console.error(err);
     setStatus("Model error: " + String(err.message || err).split("\n").slice(-2).join(" "), "error");
@@ -327,6 +329,7 @@ function render() {
   else if (state.tab === "3d") render3D();
   else if (state.tab === "pressure") renderPressure();
   else if (state.tab === "lx") renderLx();
+  else if (state.tab === "ext") { if (extKey() !== ext.key) extChanged(0); else renderExt(); }
 }
 
 // ---------------------------------------------------------------- 2D
@@ -557,6 +560,210 @@ function renderCompare() {
     margin: { l: 52, r: 12, t: 24, b: 38 }, uirevision: "cmp",
   }), PLOT_CFG);
   $("#cmp-why").innerHTML = cmp.why.map((w) => `<li><b>${w.title}.</b> ${w.text}</li>`).join("");
+}
+
+// ---------------------------------------------------------------- extended 3D model
+const EXT_CONTROLS = [
+  { key: "tilt1", box: "ext-main", label: "Tilt from rotation axis", unit: "°", min: 0, max: 90, step: 1 },
+  { key: "l2", box: "ext-sec", label: "Order l₂", unit: "", min: 1, max: 10, step: 1 },
+  { key: "b2", box: "ext-sec", label: "Strength B₂ / B★", unit: "×", min: 0, max: 3, step: 0.05 },
+  { key: "tilt2", box: "ext-sec", label: "Tilt from rotation axis", unit: "°", min: 0, max: 180, step: 1 },
+  { key: "az2", box: "ext-sec", label: "Azimuth relative to main axis", unit: "°", min: 0, max: 360, step: 5 },
+  { key: "r_ss", box: "ext-ssbox", label: "Source-surface radius", unit: "R★", min: 1.5, max: 10, step: 0.1 },
+  { key: "incl", box: "ext-view", label: "Observer inclination i", unit: "°", min: 0, max: 90, step: 1 },
+];
+const ext = {
+  p: { tilt1: 30, second: false, l2: 3, b2: 2, tilt2: 20, az2: 180, ss: false, r_ss: 3, lam: "star", incl: 60 },
+  result: null, key: null, ms: 0, sweep: null, timer: null,
+};
+
+function buildExtControls() {
+  for (const c of EXT_CONTROLS) {
+    $(`#${c.box}`).insertAdjacentHTML("beforeend", `
+      <div class="field"><div class="row"><span class="lbl">${c.label}</span><output id="xo-${c.key}"></output></div>
+      <input type="range" id="xi-${c.key}" min="${c.min}" max="${c.max}" step="${c.step}" value="${ext.p[c.key]}" aria-label="${c.label}"></div>`);
+    const show = () => { $(`#xo-${c.key}`).textContent = `${ext.p[c.key]} ${c.unit}`.trim(); };
+    show();
+    $(`#xi-${c.key}`).addEventListener("input", (e) => { ext.p[c.key] = +e.target.value; show(); extChanged(); });
+  }
+  const toggle = (id, key, box) => {
+    const el = $(id);
+    el.checked = ext.p[key];
+    $(box).classList.toggle("off", !ext.p[key]);
+    el.addEventListener("change", () => { ext.p[key] = el.checked; $(box).classList.toggle("off", !el.checked); extChanged(); });
+  };
+  toggle("#ext-second", "second", "#ext-sec");
+  toggle("#ext-ss", "ss", "#ext-ssbox");
+  $("#ext-lam").addEventListener("change", (e) => { ext.p.lam = e.target.value; extChanged(); });
+  $("#ext-show-dark").addEventListener("change", renderExt);
+  $("#ext-show-open").addEventListener("change", renderExt);
+  $("#ext-sweep-run").addEventListener("click", runExtSweep);
+}
+
+function extConfig() {
+  const p = ext.p, b = state.star.b_pole;
+  return {
+    components: [
+      { l: state.l, b, tilt: p.tilt1, azimuth: 0 },
+      { l: p.l2, b: p.second ? p.b2 * b : 0, tilt: p.tilt2, azimuth: p.az2 },
+    ],
+    r_ss: p.ss ? p.r_ss : 0, lam_mode: p.lam, inclination: p.incl,
+  };
+}
+function extKey() { return JSON.stringify([state.star, state.l, ext.p]); }
+function extChanged(delay = 220) {
+  clearTimeout(ext.timer);
+  ext.timer = setTimeout(computeExt, delay);
+}
+async function computeExt() {
+  if (state.tab !== "ext" || !api) return;
+  const key = extKey();
+  if (key === ext.key && ext.result) { renderExt(); return; }
+  try {
+    setStatus("Tracing field lines in 3D…");
+    await nextFrame();
+    const t0 = performance.now();
+    ext.result = JSON.parse(api.extended_run(JSON.stringify(state.star), JSON.stringify(extConfig())));
+    ext.ms = performance.now() - t0;
+    ext.key = key;
+    ext.sweep = null;
+    setStatus(null);
+    renderExt();
+  } catch (err) {
+    console.error(err);
+    setStatus("Extended model error: " + String(err.message || err).split("\n").slice(-2).join(" "), "error");
+  }
+}
+
+function renderExt() {
+  const r = ext.result;
+  if (!r) return;
+  const d = r.derived, f = r.flux, lc = r.lightcurve;
+  const pct = (v) => `${(100 * v).toFixed(1)} %`;
+  const rows = [
+    ["log Lₓ", r.logLx === null ? "—" : `${r.logLx.toFixed(2)} erg/s`],
+    ["log Lₓ/L_bol", r.Lx_Lbol > 0 ? Math.log10(r.Lx_Lbol).toFixed(2) : "—"],
+    ["Bright volume", `${fmt(r.volume)} R★³`],
+    ["Outermost bright loop", `${fmt(r.r_max)} R★`],
+    ["Λ used", `${fmt(r.lam)} erg cm³/s`],
+    ["Rotational modulation", lc.flat ? "none (axisymmetric)" : pct(lc.modulation)],
+    ["Flux: X-ray bright", pct(f.bright)],
+    ["Flux: closed, β > 1", pct(f.dark_closed + f.blown)],
+    ["Flux: open (wind)", pct(f.open)],
+    ["Corotation radius", `${fmt(d.r_corot)} R★`],
+    ["Break-up period", `${fmt(d.p_break_d)} d`],
+    ["Lines traced", `${r.grid.lines} · ${ext.ms.toFixed(0)} ms`],
+  ];
+  $("#ext-kv").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  const w = $("#ext-warn");
+  w.hidden = !r.warnings.length;
+  w.textContent = r.warnings.join(" ");
+  renderExt3D(r);
+  renderLC(r);
+  renderSweep();
+}
+
+function axisLine(n, len, color, name) {
+  return { type: "scatter3d", mode: "lines", x: [-len * n[0], len * n[0]], y: [-len * n[1], len * n[1]], z: [-len * n[2], len * n[2]],
+    line: { color, width: 4 }, hoverinfo: "name", name, showlegend: false };
+}
+function renderExt3D(r) {
+  const traces = [];
+  const s = r.surface;
+  const bmax = Math.max(1e-9, ...s.br.map((row) => Math.max(...row.map(Math.abs))));
+  traces.push({
+    type: "surface", x: s.x, y: s.y, z: s.z, surfacecolor: s.br, colorscale: C.diverge, cmin: -bmax, cmax: bmax,
+    colorbar: { title: { text: "Bᵣ (G)", font: { color: C.ink2 } }, tickfont: { color: C.ink2 }, thickness: 10, len: 0.45, y: 0.25, outlinewidth: 0 },
+    lighting: { ambient: 0.75, diffuse: 0.5, specular: 0.15 }, hovertemplate: "Bᵣ %{surfacecolor:.0f} G<extra>surface</extra>",
+  });
+  const bright = { x: [], y: [], z: [], c: [] }, dark = { x: [], y: [], z: [] }, open = { x: [], y: [], z: [] };
+  let lo = Infinity, hi = -Infinity;
+  for (const lp of r.lines) if (lp.kind === "bright") { lo = Math.min(lo, lp.logn0); hi = Math.max(hi, lp.logn0); }
+  const showDark = $("#ext-show-dark").checked, showOpen = $("#ext-show-open").checked;
+  for (const lp of r.lines) {
+    const t = lp.kind === "bright" ? bright : lp.kind === "dark" ? dark : open;
+    if ((t === dark && !showDark) || (t === open && !showOpen)) continue;
+    for (let i = 0; i < lp.x.length; i++) {
+      t.x.push(lp.x[i]); t.y.push(lp.y[i]); t.z.push(lp.z[i]);
+      if (t === bright) t.c.push(lp.logn0);
+    }
+    t.x.push(null); t.y.push(null); t.z.push(null);
+    if (t === bright) t.c.push(lp.logn0);
+  }
+  if (dark.x.length) traces.push({ type: "scatter3d", mode: "lines", x: dark.x, y: dark.y, z: dark.z, line: { color: "#6b6b6b", width: 1.5 }, opacity: 0.45, hoverinfo: "skip", showlegend: false });
+  if (open.x.length) traces.push({ type: "scatter3d", mode: "lines", x: open.x, y: open.y, z: open.z, line: { color: "#5a7fa8", width: 1.2 }, opacity: 0.35, hoverinfo: "skip", showlegend: false });
+  if (bright.x.length) traces.push({
+    type: "scatter3d", mode: "lines", x: bright.x, y: bright.y, z: bright.z,
+    line: { color: bright.c, colorscale: [[0, "#7a3b12"], [0.5, "#e76624"], [1, "#ffd27a"]], cmin: lo, cmax: hi === lo ? lo + 1 : hi, width: 3,
+      colorbar: { title: { text: "log n₀ (cm⁻³)", font: { color: C.ink2 } }, tickfont: { color: C.ink2 }, thickness: 10, len: 0.45, y: 0.75, outlinewidth: 0 } },
+    hoverinfo: "skip", showlegend: false,
+  });
+  const ext0 = Math.max(1.6, r.r_max * 1.05);
+  traces.push(axisLine([0, 0, 1], ext0, "#efefef", "rotation axis"));
+  const c0 = r.config.components[0], a = (c0.tilt * Math.PI) / 180, ph = (c0.azimuth * Math.PI) / 180;
+  traces.push(axisLine([Math.sin(a) * Math.cos(ph), Math.sin(a) * Math.sin(ph), Math.cos(a)], ext0 * 0.9, C.series[0], "magnetic axis"));
+  const hidden = { visible: false, showbackground: false };
+  Plotly.react("plotExt3d", traces, baseLayout({
+    margin: { l: 0, r: 0, t: 6, b: 0 },
+    scene: { xaxis: hidden, yaxis: hidden, zaxis: hidden, aspectmode: "data", bgcolor: C.surface,
+      camera: { eye: { x: 1.3, y: 1.3, z: 0.6 } } },
+    uirevision: "ext3d",
+  }), PLOT_CFG);
+}
+
+function renderLC(r) {
+  const lc = r.lightcurve;
+  const x = lc.phase.concat([1]), y = lc.Lx.concat([lc.Lx[0]]).map((v) => v / r.Lx);
+  Plotly.react("plotLC", [{
+    type: "scatter", mode: "lines", x, y, line: { color: C.series[1], width: 2, shape: "spline" },
+    hovertemplate: "phase %{x:.2f}: %{y:.1%} of Lₓ visible<extra></extra>", showlegend: false,
+  }], baseLayout({
+    title: { text: `X-ray light curve, i = ${ext.p.incl}° · modulation ${(100 * lc.modulation).toFixed(1)} %`, font: { size: 13 }, x: 0.01, xanchor: "left" },
+    xaxis: axis("rotation phase", { range: [0, 1] }), yaxis: axis("visible Lₓ / total", { tickformat: ".0%" }),
+    margin: { l: 56, r: 12, t: 34, b: 42 },
+  }), PLOT_CFG);
+}
+
+const SWEEP_AXIS = {
+  p_rot: { title: "rotation period (d), break-up at left", log: true },
+  tilt: { title: "tilt of main axis (°)" },
+  b2: { title: "second multipole strength B₂ / B★" },
+  r_ss: { title: "source-surface radius (R★)" },
+};
+async function runExtSweep() {
+  const param = $("#ext-sweep-param").value;
+  try {
+    setStatus("Sweeping… (several full 3D solutions)");
+    await nextFrame();
+    ext.sweep = JSON.parse(api.extended_sweep(JSON.stringify(state.star), JSON.stringify(extConfig()), param));
+    setStatus(null);
+    renderSweep();
+  } catch (err) {
+    console.error(err);
+    setStatus("Sweep error: " + String(err.message || err).split("\n").slice(-2).join(" "), "error");
+  }
+}
+function renderSweep() {
+  const sw = ext.sweep;
+  if (!sw) {
+    Plotly.react("plotSweep", [], baseLayout({
+      xaxis: { visible: false }, yaxis: { visible: false }, margin: { l: 10, r: 10, t: 10, b: 10 },
+      annotations: [{ text: "Pick a parameter and press Run to see how Lₓ and the bright volume respond.", showarrow: false, font: { color: C.ink2, size: 12 }, xref: "paper", yref: "paper", x: 0.5, y: 0.5 }],
+    }), PLOT_CFG);
+    return;
+  }
+  const ax = SWEEP_AXIS[sw.param];
+  const shapes = sw.param === "p_rot" ? [{ type: "line", x0: sw.p_break, x1: sw.p_break, yref: "paper", y0: 0, y1: 1, line: { color: C.axis, dash: "dot", width: 1 } }] : [];
+  Plotly.react("plotSweep", [
+    { type: "scatter", mode: "lines+markers", x: sw.x, y: sw.logLx, name: "log Lₓ", line: { color: C.series[1], width: 2 }, marker: { size: 6 }, hovertemplate: "%{y:.2f}<extra>log Lₓ</extra>" },
+    { type: "scatter", mode: "lines+markers", x: sw.x, y: sw.volume, name: "bright volume", yaxis: "y2", line: { color: C.series[0], width: 2, dash: "dot" }, marker: { size: 6 }, hovertemplate: "%{y:.1f} R★³<extra>volume</extra>" },
+  ], baseLayout({
+    xaxis: axis(ax.title, ax.log ? { type: "log" } : {}),
+    yaxis: axis("log Lₓ (erg/s)"),
+    yaxis2: axis("volume (R★³)", { overlaying: "y", side: "right", showgrid: false }),
+    legend: Object.assign({}, LEGEND, { x: 0, xanchor: "left" }), hovermode: "x unified", shapes,
+    margin: { l: 56, r: 56, t: 30, b: 42 },
+  }), PLOT_CFG);
 }
 
 boot();

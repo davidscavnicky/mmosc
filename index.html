@@ -61,6 +61,7 @@
       <button role="tab" data-tab="3d" aria-selected="false">3D corona</button>
       <button role="tab" data-tab="pressure" aria-selected="false">Pressure along a loop</button>
       <button role="tab" data-tab="lx" aria-selected="false">X-ray vs <i>l</i></button>
+      <button role="tab" data-tab="ext" aria-selected="false">Extended 3D <span class="badge">new</span></button>
       <button role="tab" data-tab="about" aria-selected="false">About</button>
     </nav>
 
@@ -91,6 +92,53 @@
       <div id="plotLx" class="plot half"></div>
       <div id="plotV" class="plot half"></div>
       <details class="table-view"><summary>Table view</summary><div id="lx-table"></div></details>
+    </section>
+
+    <section id="tab-ext" class="tab" hidden>
+      <div class="ext-grid">
+        <div class="ext-controls">
+          <p class="hint">Tilted and mixed multipoles, rotation, a source surface and an observer. Order <i>l</i>, B<sub>&#9733;</sub> and the star come from the left panel.</p>
+          <h2>Main field</h2>
+          <div id="ext-main"></div>
+          <h2><label class="check"><input type="checkbox" id="ext-second"> Second multipole</label></h2>
+          <div id="ext-sec"></div>
+          <h2><label class="check"><input type="checkbox" id="ext-ss"> Source surface</label></h2>
+          <div id="ext-ssbox"></div>
+          <h2>Emission and viewer</h2>
+          <label class="field"><span class="lbl">Radiative loss</span>
+            <select id="ext-lam">
+              <option value="star">&Lambda; slider (constant, as in the thesis)</option>
+              <option value="rtv">&Lambda;(T) of Rosner, Tucker &amp; Vaiana 1978</option>
+            </select></label>
+          <div id="ext-view"></div>
+          <h2>Result</h2>
+          <dl id="ext-kv" class="kv"></dl>
+          <p id="ext-warn" class="note warn" hidden></p>
+        </div>
+        <div class="ext-plots">
+          <div class="toolbar">
+            <label><input type="checkbox" id="ext-show-dark" checked> X-ray dark loops</label>
+            <label><input type="checkbox" id="ext-show-open" checked> Open field</label>
+            <span class="hint">Coloured: confined, X-ray bright loops (by footpoint density). Grey: closed but &beta; &gt; 1 somewhere. White line: rotation axis; blue: magnetic axis.</span>
+          </div>
+          <div id="plotExt3d" class="plot ext-3d"></div>
+          <div class="ext-row">
+            <div id="plotLC" class="plot"></div>
+            <div class="ext-sweep">
+              <div class="toolbar">
+                <label>Sweep <select id="ext-sweep-param">
+                  <option value="p_rot">rotation period (to break-up)</option>
+                  <option value="tilt">tilt of main axis</option>
+                  <option value="b2">second multipole strength</option>
+                  <option value="r_ss">source-surface radius</option>
+                </select></label>
+                <button id="ext-sweep-run" class="ghost">Run</button>
+              </div>
+              <div id="plotSweep" class="plot"></div>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section id="tab-about" class="tab prose" hidden>
