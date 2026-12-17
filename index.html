@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Multipolar Models of Stellar Coronae</title>
 <meta name="description" content="Interactive multipolar magnetic field models of stellar coronae: field lines, pressure balance and X-ray luminosity, computed in Python in your browser.">
-<link rel="stylesheet" href="app/style.css">
+<link rel="stylesheet" href="app/style.css?v=2">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
 <script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
 </head>
@@ -61,6 +61,7 @@
       <button role="tab" data-tab="3d" aria-selected="false">3D corona</button>
       <button role="tab" data-tab="pressure" aria-selected="false">Pressure along a loop</button>
       <button role="tab" data-tab="lx" aria-selected="false">X-ray vs <i>l</i></button>
+      <button role="tab" data-tab="ext" aria-selected="false">Extended 3D <span class="badge">new</span></button>
       <button role="tab" data-tab="about" aria-selected="false">About</button>
     </nav>
 
@@ -93,6 +94,53 @@
       <details class="table-view"><summary>Table view</summary><div id="lx-table"></div></details>
     </section>
 
+    <section id="tab-ext" class="tab" hidden>
+      <div class="ext-grid">
+        <div class="ext-controls">
+          <p class="hint">Tilted and mixed multipoles, rotation, a source surface and an observer. Order <i>l</i>, B<sub>&#9733;</sub> and the star come from the left panel.</p>
+          <h2>Main field</h2>
+          <div id="ext-main"></div>
+          <h2><label class="check"><input type="checkbox" id="ext-second"> Second multipole</label></h2>
+          <div id="ext-sec"></div>
+          <h2><label class="check"><input type="checkbox" id="ext-ss"> Source surface</label></h2>
+          <div id="ext-ssbox"></div>
+          <h2>Emission and viewer</h2>
+          <label class="field"><span class="lbl">Radiative loss</span>
+            <select id="ext-lam">
+              <option value="star">&Lambda; slider (constant, as in the thesis)</option>
+              <option value="rtv">&Lambda;(T) of Rosner, Tucker &amp; Vaiana 1978</option>
+            </select></label>
+          <div id="ext-view"></div>
+          <h2>Result</h2>
+          <dl id="ext-kv" class="kv"></dl>
+          <p id="ext-warn" class="note warn" hidden></p>
+        </div>
+        <div class="ext-plots">
+          <div class="toolbar">
+            <label><input type="checkbox" id="ext-show-dark" checked> X-ray dark loops</label>
+            <label><input type="checkbox" id="ext-show-open" checked> Open field</label>
+            <span class="hint">Coloured: confined, X-ray bright loops (by footpoint density). Grey: closed but &beta; &gt; 1 somewhere. White line: rotation axis; blue: magnetic axis.</span>
+          </div>
+          <div id="plotExt3d" class="plot ext-3d"></div>
+          <div class="ext-row">
+            <div id="plotLC" class="plot"></div>
+            <div class="ext-sweep">
+              <div class="toolbar">
+                <label>Sweep <select id="ext-sweep-param">
+                  <option value="p_rot">rotation period (to break-up)</option>
+                  <option value="tilt">tilt of main axis</option>
+                  <option value="b2">second multipole strength</option>
+                  <option value="r_ss">source-surface radius</option>
+                </select></label>
+                <button id="ext-sweep-run" class="ghost">Run</button>
+              </div>
+              <div id="plotSweep" class="plot"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="tab-about" class="tab prose" hidden>
       <h2>What this is</h2>
       <p>A star's corona can hold hot, X-ray emitting plasma only where its magnetic field is strong enough to confine it,
@@ -114,8 +162,19 @@
         P<sub>gas</sub> = p<sub>0</sub> exp[&Phi;<sub>g</sub>(1/&xi; &minus; 1) + &Phi;<sub>c</sub>(x<sup>2</sup> &minus; x<sub>&#9733;</sub><sup>2</sup>)],&nbsp;
         p<sub>0</sub> = K B<sub>foot</sub><sup>2</sup>,&nbsp; &Phi;<sub>g</sub> = GM/(R c<sub>s</sub><sup>2</sup>), &Phi;<sub>c</sub> = &frac12;(&omega;R/c<sub>s</sub>)<sup>2</sup><br>
         L<sub>X</sub> = &Lambda;(T) &int; n<sub>e</sub><sup>2</sup> dV,&nbsp; n<sub>e</sub> = p/(2k<sub>B</sub>T)</p>
+      <h2>Extended 3D model</h2>
+      <p>The <b>Extended 3D</b> tab adds what the thesis left out. The field can be tilted away from the rotation axis
+        and mixed with a second multipole of any order, strength and orientation, as ZDI maps of T Tauri stars show.
+        Rotation is kept in full, so when the corotation radius moves into the corona, loops are blown open
+        (centrifugal stripping, Jardine &amp; Unruh 1999; Jardine 2004). An optional source surface opens the field
+        beyond r<sub>ss</sub> into a wind (Altschuler &amp; Newkirk 1969). &Lambda;(T) can follow Rosner, Tucker &amp; Vaiana
+        (1978) instead of a constant. Because a tilted corona is not symmetric about the rotation axis, an observer at
+        inclination <i>i</i> sees the star hide different loops as it turns: that is the X-ray light curve (Gregory et al.
+        2006). Field lines are traced in 3D. Each one carries a flux tube of volume dΦ&nbsp;ds/B, filled with hydrostatic
+        plasma, and it counts as X-ray bright only if it closes and keeps &beta; &lt; 1 everywhere. For a single aligned
+        multipole it reproduces the 2D model to 0.01 dex.</p>
       <h2>Limits</h2>
-      <p>Single aligned multipoles only (real stars mix several, tilted). Star presets are illustrative typical values.
+      <p>The 2D tabs use single aligned multipoles (the Extended 3D tab lifts this). Star presets are illustrative typical values.
         A and B stars have no convective dynamo, so the model is not physically meaningful for them. For loops that are
         not symmetric about the equator (l &ge; 3) the base pressure uses the mean B<sup>2</sup> of the two footpoints.</p>
       <p class="hint">All computation runs in Python (Pyodide) inside your browser.</p>
@@ -148,6 +207,6 @@
 
 <div id="status" class="status" role="status"><div class="spinner"></div><span id="status-text">Loading&hellip;</span></div>
 
-<script src="app/main.js"></script>
+<script src="app/main.js?v=2"></script>
 </body>
 </html>
