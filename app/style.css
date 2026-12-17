@@ -158,4 +158,7 @@ h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
   .layout { grid-template-columns: 1fr; height: auto; }
   .stage { min-height: 80vh; }
   .ext-grid, .ext-row { grid-template-columns: 1fr; }
+  .ext-3d { flex: none; height: 440px; }
+  .ext-row { flex: none; }
+  #plotLC, .ext-sweep .plot { flex: none; height: 280px; }
 }
