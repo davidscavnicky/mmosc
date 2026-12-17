@@ -188,6 +188,73 @@ def original(l):
     return _dump(_run_thesis(THESIS_STAR, int(l)))
 
 
+def _ext(star_json, cfg_json):
+    from . import extended
+    s = _star(star_json)
+    cfg = extended.Config.from_dict(json.loads(cfg_json) if cfg_json else {})
+    return extended, s, cfg
+
+
+def extended_run(star_json, cfg_json):
+    """Extended 3D model: totals, light curve, drawable field lines, surface B_r."""
+    ext, s, cfg = _ext(star_json, cfg_json)
+    m = ext.Model(s, cfg)
+    R = m.solve()
+    import numpy as np
+    r4 = lambda a: np.round(np.asarray(a, float), 4)
+    R["derived"] = m.d
+    R["config"] = cfg.to_dict()
+    R["lines"] = [dict(lp, x=r4(lp["x"]), y=r4(lp["y"]), z=r4(lp["z"])) for lp in m.lines()]
+    sf = m.surface()
+    R["surface"] = dict(x=r4(sf["x"]), y=r4(sf["y"]), z=r4(sf["z"]),
+                        br=np.round(sf["br"], 3))
+    R["lam_rtv"] = ext.lambda_rtv(s.t_corona)
+    R["warnings"] = m.warnings()
+    return _dump(R)
+
+
+SWEEPS = {
+    # rotation period as a multiple of the break-up period
+    "p_rot": ("star", [40, 20, 12, 8, 5, 3.5, 2.5, 2, 1.6, 1.3, 1.1]),
+    "tilt": ("comp0", [0, 15, 30, 45, 60, 75, 90]),
+    "b2": ("comp1", [0, 0.25, 0.5, 1, 1.5, 2, 3]),
+    "r_ss": ("cfg", [12, 8, 6, 4, 3, 2.5, 2, 1.6]),
+}
+
+
+def extended_sweep(star_json, cfg_json, param):
+    """log Lx, volume and modulation as one parameter varies, rest fixed."""
+    ext, s, cfg = _ext(star_json, cfg_json)
+    where, values = SWEEPS[param]
+    out = dict(param=param, x=[], logLx=[], volume=[], modulation=[], bright=[])
+    p_break = ext.Model(s, cfg).d["p_break_d"]
+    if where == "star":
+        values = [v * p_break for v in values]
+    out["p_break"] = p_break
+    for v in values:
+        c = ext.Config.from_dict(cfg.to_dict())
+        c.quality = 0.55
+        st = s
+        if where == "star":
+            st = s.with_(p_rot=v)
+        elif where == "comp0":
+            c.components[0].tilt = v
+        elif where == "comp1":
+            b0 = c.components[0].b
+            if len(c.components) < 2:
+                c.components.append(ext.Component(l=3, b=0.0))
+            c.components[1].b = v * b0
+        else:
+            c.r_ss = v
+        R = ext.Model(st, c).solve()
+        out["x"].append(v)
+        out["logLx"].append(R["logLx"])
+        out["volume"].append(R["volume"])
+        out["modulation"].append(R["lightcurve"]["modulation"])
+        out["bright"].append(R["flux"]["bright"])
+    return _dump(out)
+
+
 def sweep(model, star_json, max_l=10):
     """log Lx and closed volume for l = 1..max_l."""
     s = _star(star_json)
