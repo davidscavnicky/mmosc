@@ -1,7 +1,47 @@
 # MMOSC — Multipolar Models of Stellar Coronae
 
-Revival of the 2021–22 BSc thesis *Multipolar models of stellar coronae*
-(University of Dundee, MA40001, supervisor Dr Scott G. Gregory).
+**Pick a star, set its field, and see its corona.**
+
+Choose a star (T Tauri, the Sun, a young Sun, F, K or M dwarf) or set your own
+mass, radius, rotation, field strength and coronal temperature. Choose the
+complexity of the magnetic field, from dipole (l = 1) to l = 10. The model
+draws the closed field lines in 2D and 3D, shows where the plasma is confined
+(β < 1), the pressure along every loop, and the X-ray luminosity that results.
+Change a slider and the picture updates. All of it is Python, running in your
+browser.
+
+## The story
+
+This started as my BSc thesis, *Multipolar models of stellar coronae*
+(University of Dundee, 2021–22, MA40001, supervisor Dr Scott G. Gregory).
+The thesis asked why T Tauri stars get fainter in X-rays as their magnetic
+fields get more complex.
+
+**2022: hard-coded.** The original code was two scripts with everything fixed
+in the file: the star, the multipole order, the step size, the constants. To
+see another case you edited a line, ran it again and waited for a plot. I wrote
+it with the Python docs open and nothing else: no tests, no version control,
+no review. It produced every table and figure in the thesis. It also had bugs
+nobody saw, for example gravity was effectively switched off by a units mix-up
+(details in section 2).
+
+**2026: revisited with AI.** I came back to it with an AI coding assistant
+(Claude) to see how far the idea could go:
+
+1. **Faithful port.** Got the 2022 scripts running on today's Python, NumPy
+   and SciPy, then rewrote them as a clean engine that reproduces every
+   published number (Tables 4.1, 6.1, 7.1, Fig. 8.1). Tests guard it.
+2. **Audit.** Reading the code line by line against the thesis equations
+   turned up nine issues. The faithful model keeps all of them on purpose, so
+   the 2022 results stay reproducible.
+3. **Corrected model.** The same physics with those issues fixed: exact field
+   lines, real gravity, β checked along the whole loop. The thesis conclusion
+   holds up, and becomes cleaner: X-ray emission falls steadily as l rises.
+4. **A product, not a script.** The model is now the thing you use. You feed
+   it a star and see the result straight away, for any cool star, not just
+   the one hard-coded in 2022. The thesis is one case study inside it: the
+   *Thesis 2022* button loads that star and can show the original published
+   results next to the corrected ones.
 
 ## 0. Layout and running it
 
@@ -21,6 +61,14 @@ original/               the 2022 appendix scripts, minimally ported
 python -m pytest -q tests                                   # 14 tests
 python -m http.server 8765 --bind 127.0.0.1                  # then open http://127.0.0.1:8765
 ```
+
+**The page:** one generalised model (`corrected.py`) drives every view, for any
+star. The **Thesis 2022 · T Tauri** button (top right) opens the case study: the
+star is locked to the thesis parameters and solved with the same model. Inside it,
+**Show original 2022 results** adds the published numbers from `thesis2022.py`
+for comparison: 2022 loops dashed on the 2D plot, the Fig. 8.1 / Table 7.1
+curves on the X-ray tab, and a panel listing r_m per loop, log Lx vs l, and why
+each number differs.
 
 **Deploy:** it is a static site. Push the folder to GitHub and turn on Pages
 (branch, root folder). `.nojekyll` matters: without it Pages drops `__init__.py`.
@@ -126,6 +174,13 @@ m_H = 1.674e-24 g, M☉ = 1.989e33 g, R☉ = 6.957e10 cm, L☉ = 3.828e33 erg/s.
 | l | 1 … 10 | multipole order |
 | Λ(T) | 4.01e-23 erg cm³/s | radiative loss |
 
-Presets planned: T Tauri (thesis), Sun (G2V), M dwarf, K dwarf, F star,
-plus A/B/O stars, flagged as "no convective dynamo, model not applicable"
-(as the thesis conclusion notes for 2–7 M☉ radiative stars).
+Presets: T Tauri (thesis), Sun (G2V), young Sun, F5V, K2V, active M4V, and an
+A0V star flagged as "no convective dynamo, model not applicable" (as the thesis
+conclusion notes for 2–7 M☉ radiative stars). Presets are illustrative typical
+values, not fits to specific stars.
+
+## License
+
+MIT, see [LICENSE](LICENSE). If you use the model in academic work, please cite
+the thesis: D. Scavnicky, *Multipolar models of stellar coronae*, BSc thesis,
+University of Dundee, 2022.
