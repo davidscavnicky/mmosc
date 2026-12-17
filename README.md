@@ -50,15 +50,16 @@ index.html, app/        web page (Plotly + Pyodide), static, no build step
 mmosc/                  Python package, runs in CPython and in the browser
   thesis2022.py           the 2022 model exactly as published (pure Python)
   corrected.py            same physics with the code issues fixed (NumPy)
+  extended.py             3D: tilted + mixed multipoles, rotation, PFSS, Λ(T), light curves
   stars.py                constants, Star parameters, presets
   legendre.py             Legendre polynomials and roots (no SciPy needed)
   api.py                  JSON entry points the page calls
-tests/                  reproduces Tables 4.1, 6.1, 7.1 and Fig 8.1
+tests/                  reproduces Tables 4.1, 6.1, 7.1 and Fig 8.1; checks the 3D model
 original/               the 2022 appendix scripts, minimally ported
 ```
 
 ```powershell
-python -m pytest -q tests                                   # 14 tests
+python -m pytest -q tests                                   # 29 tests
 python -m http.server 8765 --bind 127.0.0.1                  # then open http://127.0.0.1:8765
 ```
 
@@ -154,6 +155,55 @@ Closed volume: 73.0, 36.3, 23.9 … 5.6 R*³. The dipole agrees with the analyti
 integral to 0.03 %.
 The qualitative conclusion (higher l gives more compact coronae and smaller
 emitting volume) does not depend on items 1–6.
+
+## 2b. Extended model: the physics the thesis left out (`mmosc/extended.py`)
+
+The thesis restricts the field to one multipole aligned with the rotation
+axis, and it drops rotation and the temperature dependence of Λ. Its own
+references go further, and the extended model (the **Extended 3D** tab)
+follows them:
+
+| Added | Why it matters | Source |
+|---|---|---|
+| **Several multipoles at once**, each with its own l, strength, tilt and azimuth | ZDI maps of T Tauri stars are dipole + octupole mixtures; the thesis conclusion names this as the missing piece | Donati et al. 2007, 2008; Gregory et al. 2010 |
+| **The third angle: tilt of the field from the rotation axis** | Φc x² is measured from the *rotation* axis, so a tilted corona is no longer symmetric and loops at different longitudes see different centrifugal support | Gregory et al. 2010 |
+| **Observer inclination and rotation phase** | Optically thin emission only changes as the star hides part of the corona; this gives an X-ray light curve and its modulation | Flaccomio et al. 2005; Gregory et al. 2006, MNRAS 373, 827 |
+| **Full rotation (Φc kept) and a break-up check** | When corotation moves into the corona, gas pressure grows outward and loops blow open (centrifugal stripping) | Jardine & Unruh 1999; Jardine 2004, A&A 414, L5 |
+| **Optional source surface (PFSS)** | Field lines that reach r_ss are open (the wind), so no loop can close beyond it. The open-flux fraction is reported | Altschuler & Newkirk 1969; Jardine et al. 2002 |
+| **Λ(T)** instead of a constant | Eq. 43 calls Λ piecewise in T, but the code used 4.01e-23. The Rosner, Tucker & Vaiana fit gives exactly that at 10⁷ K | Rosner, Tucker & Vaiana 1978, ApJ 220, 643 |
+
+**Method.** Gravity and rotation form a conservative potential, so hydrostatic
+pressure on *any* field line is eq. (28) with the footpoints' values. Only the
+footpoints matter, not the path. Lines are traced in 3D (RK4) from footpoints
+with B_r > 0. Each carries a flux tube with dV = dΦ ds / B, so
+EM = Σ ∫ n_e² dΦ ds / B over the lines that close and keep β < 1 everywhere.
+The footpoint grid is laid out around the largest-scale field axis and refined
+where confinement changes, because the outermost loops hold most of the volume.
+
+**Checks** (`tests/test_extended.py`, 15 tests). These include:
+
+- For one aligned multipole, l = 1, 2, 3, 5, 10, it matches `corrected.py` to
+  0.01 dex in Lₓ and 2 % in volume, with an independent method.
+- With no rotation, tilting the field changes nothing.
+- B is radial at r_ss.
+- Pole-on observers see no modulation.
+- Λ(10⁷ K) = 4.01e-23.
+
+**First results for the thesis star** (1 kG dipole, P = 5 d):
+
+- **Tilt alone** gives 8–10 % X-ray rotational modulation at i = 60°.
+- **Adding a 2 kG octupole** raises log Lₓ from 31.5 to 32.6. It strengthens
+  the field near the surface, so base pressure goes up, while the bright
+  volume shrinks from 73 to about 21–33 R★³ depending on the octupole's tilt.
+  Modulation rises to about 19–25 %.
+- **A source surface at 3 R★** opens about half the flux and cuts log Lₓ to
+  30.8.
+- **Spin-up towards break-up** (0.46 d for this star) shrinks the bright volume
+  by more than a quarter, as in Jardine (2004). Lₓ still rises slightly,
+  because the centrifugal term packs more plasma into the remaining equatorial
+  loops. Reproducing the observed supersaturation dip would need physics this
+  model lacks, e.g. base pressure that depends on rotation, or prominence
+  support.
 
 ## 3. Constants vs per-star parameters (for the interactive model)
 

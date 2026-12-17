@@ -162,8 +162,19 @@
         P<sub>gas</sub> = p<sub>0</sub> exp[&Phi;<sub>g</sub>(1/&xi; &minus; 1) + &Phi;<sub>c</sub>(x<sup>2</sup> &minus; x<sub>&#9733;</sub><sup>2</sup>)],&nbsp;
         p<sub>0</sub> = K B<sub>foot</sub><sup>2</sup>,&nbsp; &Phi;<sub>g</sub> = GM/(R c<sub>s</sub><sup>2</sup>), &Phi;<sub>c</sub> = &frac12;(&omega;R/c<sub>s</sub>)<sup>2</sup><br>
         L<sub>X</sub> = &Lambda;(T) &int; n<sub>e</sub><sup>2</sup> dV,&nbsp; n<sub>e</sub> = p/(2k<sub>B</sub>T)</p>
+      <h2>Extended 3D model</h2>
+      <p>The <b>Extended 3D</b> tab adds what the thesis left out. The field can be tilted away from the rotation axis
+        and mixed with a second multipole of any order, strength and orientation, as ZDI maps of T Tauri stars show.
+        Rotation is kept in full, so when the corotation radius moves into the corona, loops are blown open
+        (centrifugal stripping, Jardine &amp; Unruh 1999; Jardine 2004). An optional source surface opens the field
+        beyond r<sub>ss</sub> into a wind (Altschuler &amp; Newkirk 1969). &Lambda;(T) can follow Rosner, Tucker &amp; Vaiana
+        (1978) instead of a constant. Because a tilted corona is not symmetric about the rotation axis, an observer at
+        inclination <i>i</i> sees the star hide different loops as it turns: that is the X-ray light curve (Gregory et al.
+        2006). Field lines are traced in 3D. Each one carries a flux tube of volume dΦ&nbsp;ds/B, filled with hydrostatic
+        plasma, and it counts as X-ray bright only if it closes and keeps &beta; &lt; 1 everywhere. For a single aligned
+        multipole it reproduces the 2D model to 0.01 dex.</p>
       <h2>Limits</h2>
-      <p>Single aligned multipoles only (real stars mix several, tilted). Star presets are illustrative typical values.
+      <p>The 2D tabs use single aligned multipoles (the Extended 3D tab lifts this). Star presets are illustrative typical values.
         A and B stars have no convective dynamo, so the model is not physically meaningful for them. For loops that are
         not symmetric about the equator (l &ge; 3) the base pressure uses the mean B<sup>2</sup> of the two footpoints.</p>
       <p class="hint">All computation runs in Python (Pyodide) inside your browser.</p>
