@@ -1,0 +1,7 @@
+# The web app needs only NumPy (loaded by Pyodide in the browser).
+numpy>=2.0
+pytest>=8
+# Only for running the original 2022 scripts in original/
+scipy>=1.14
+matplotlib>=3.9
+seaborn>=0.13
